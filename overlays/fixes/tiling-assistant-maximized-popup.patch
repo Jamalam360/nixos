@@ -1,0 +1,15 @@
+diff --git a/src/extension/tilingWindowManager.js b/src/extension/tilingWindowManager.js
+index 98f8fe7..daa0176 100644
+--- a/src/extension/tilingWindowManager.js
++++ b/src/extension/tilingWindowManager.js
+@@ -270,7 +270,9 @@ export class TilingWindowManager {
+         window.move_frame(true, x, y);
+         window.move_resize_frame(true, x, y, width, height);
+ 
+-        if (verticalMaximize) {
++        if (wasMaximized && window.set_maximize_flags) {
++            // Nothing to do.
++        } else if (verticalMaximize) {
+             if (window.set_maximize_flags)
+                 window.set_maximize_flags(Meta.MaximizeFlags.VERTICAL);
+             else
