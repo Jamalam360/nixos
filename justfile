@@ -14,7 +14,7 @@ update:
 	nix --extra-experimental-features 'flakes nix-command' --accept-flake-config flake update
 
 update-fetchers:
-	.github/workflows/update.sh
+	.github/scripts/update_fetchers.sh
 
 hash-password:
 	read -s -p "Enter password: " password; echo; echo -n "$$password" | mkpasswd -m sha-512 -s

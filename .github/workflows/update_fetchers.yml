@@ -1,30 +1,59 @@
-name: Update Fetchers (Static Sites & Modpack)
+name: Update Fetchers
 
 on:
   schedule:
     - cron: 0 6 * * *
   workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
   update:
+    name: Update
     runs-on: ubuntu-latest
-  
-    permissions:
-      contents: write
-
+    timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: cachix/install-nix-action@v32
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup
+        uses: ./.github/actions/setup
         with:
           nix_path: nixpkgs=channel:nixos-unstable
-      - run: nix develop --accept-flake-config -c ".github/workflows/update.sh"
-      - uses: stefanzweifel/git-auto-commit-action@v7
+
+      - name: Run update script
+        run: nix develop --accept-flake-config -c ".github/scripts/update_fetchers.sh"
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build systems
+        if: steps.diff.outputs.changed == 'true'
+        id: build
+        uses: ./.github/actions/build_systems
+
+      - name: Create PR
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
         with:
-          commit_message: "chore: update fetchers"
-          commit_user_name: GitHub Actions
-          commit_options: --no-verify --signoff
-          commit_author: GitHub Actions <actions@github.com>
-          branch: main
-          skip_dirty_check: false
-          skip_fetch: true
+          commit-message: "chore: update fetchers"
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          branch: fetcher-update
+          delete-branch: true
+          title: "chore: update fetchers (${{ steps.build.outputs.build_status == 'success' && 'build pass' || 'build failures' }})"
+          body-path: ${{ steps.build.outputs.build_report_path }}
+          draft: always-true
+          labels: fetcher-update

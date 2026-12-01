@@ -1,0 +1,89 @@
+name: Build Systems
+description: Build every non-ISO nixosConfiguration and produce a Markdown report
+
+outputs:
+  build_status:
+    description: "'success' if every system built, otherwise 'failure'"
+    value: ${{ steps.build.outputs.status }}
+  build_report_path:
+    description: Path to the Markdown build report
+    value: ${{ steps.build.outputs.report_path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Allow unprivileged user namespaces
+      shell: bash
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+    - name: Build all configurations
+      id: build
+      shell: bash
+      run: |
+        report="$RUNNER_TEMP/build_report.md"
+        logs="$RUNNER_TEMP/build-logs"
+        mkdir -p "$logs"
+        echo "report_path=$report" >> "$GITHUB_OUTPUT"
+        echo "## Build results" > "$report"
+        status=success
+        max_attempts=3
+
+        build() {
+          nix build ".#nixosConfigurations.$1.config.system.build.toplevel" \
+            --accept-flake-config --no-link -L --keep-going \
+            --option download-attempts 5 \
+            --option connect-timeout 10 2>&1 | tee "$logs/build-$1.log"
+        }
+
+        if ! names_json=$(nix eval --json --accept-flake-config .#nixosConfigurations --apply builtins.attrNames 2> "$logs/eval.log"); then
+          cat "$logs/eval.log" >&2
+          {
+            echo "### ❌ Failed to evaluate nixosConfigurations"
+            echo
+            echo '```'
+            tail -n 40 "$logs/eval.log"
+            echo '```'
+          } >> "$report"
+          echo "status=failure" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        mapfile -t names < <(jq -r '.[] | select(endswith("-iso") | not)' <<< "$names_json")
+
+        if [ "${#names[@]}" -eq 0 ]; then
+          echo "### ❌ No nixosConfigurations found" >> "$report"
+          echo "status=failure" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+
+        for name in "${names[@]}"; do
+          ok=false
+          for attempt in $(seq 1 "$max_attempts"); do
+            echo "::group::$name (attempt $attempt/$max_attempts)"
+            if build "$name"; then ok=true; echo "::endgroup::"; break; fi
+            echo "::endgroup::"
+            if [ "$attempt" -lt "$max_attempts" ]; then sleep $((attempt * 120)); fi
+          done
+
+          if $ok; then
+            note=""
+            if [ "$attempt" -gt 1 ]; then note=" (after $attempt attempts)"; fi
+            echo "### ✅ $name built$note" >> "$report"
+          else
+            status=failure
+            errors=$(grep -E '^error: Cannot build|Reason:|^ +> ' "$logs/build-$name.log" | grep -v 'dependency failed' | tail -n 40 || true)
+            if [ -z "$errors" ]; then errors=$(tail -n 40 "$logs/build-$name.log"); fi
+            {
+              echo "### ❌ $name failed after $max_attempts attempts"
+              echo
+              echo "<details><summary>Errors</summary>"
+              echo
+              echo '```'
+              printf '%s\n' "$errors"
+              echo '```'
+              echo "</details>"
+            } >> "$report"
+          fi
+        done
+
+        echo "status=$status" >> "$GITHUB_OUTPUT"

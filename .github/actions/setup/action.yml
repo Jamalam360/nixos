@@ -1,0 +1,18 @@
+name: Setup Nix
+description: Install and configure Nix
+
+inputs:
+  nix_path:
+    description: Value for NIX_PATH (e.g. nixpkgs=channel:nixos-unstable)
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Install Nix
+      uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      with:
+        nix_path: ${{ inputs.nix_path }}
+        extra_nix_config: |
+          accept-flake-config = true

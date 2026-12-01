@@ -1,0 +1,45 @@
+name: Build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    if: ${{ github.actor != 'dependabot[bot]' && !contains(github.event.pull_request.labels.*.name, 'flake-update') && !contains(github.event.pull_request.labels.*.name, 'fetcher-update') }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Build systems
+        id: build
+        uses: ./.github/actions/build_systems
+
+      - name: Add PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPORT_PATH: ${{ steps.build.outputs.build_report_path }}
+        run: gh pr comment "$PR_NUMBER" --edit-last --create-if-none --body-file "$REPORT_PATH"
+
+      - name: Fail on build failures
+        if: steps.build.outputs.build_status != 'success'
+        run: |
+          echo "::error::One or more systems failed to build, see the build report"
+          exit 1
