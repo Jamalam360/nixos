@@ -57,6 +57,7 @@
     }
     {
       name = "leo";
+      nixpkgs = inputs.nixpkgs-leo;
       modules = [
         ./hosts/leo/configuration.nix
       ];
