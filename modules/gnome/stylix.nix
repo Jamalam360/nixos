@@ -29,4 +29,6 @@
       };
     };
   };
+
+  home-manager.users.james.stylix.targets.qt.enable = false;
 }
