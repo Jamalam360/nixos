@@ -87,7 +87,6 @@
     _1password-gui
     pkgs-stableish.aseprite # Build takes AGES
     candle
-    claude-code
     darktable
     discord
     eyedropper

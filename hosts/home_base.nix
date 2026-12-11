@@ -28,9 +28,31 @@
   ];
 
   programs = {
+    gpg.enable = true;
+    zoxide.enable = true;
+
+    bash = {
+      enable = true;
+      initExtra = ''
+        export PATH="$PATH:/home/james/.local/share/JetBrains/Toolbox/scripts"
+        source /var/lib/env_vars
+      '';
+    };
+
+    claude-code = {
+      enable = true;
+      context = ./../text/CLAUDE.md;
+    };
+
     delta = {
       enable = true;
       enableGitIntegration = true;
+    };
+
+    direnv = {
+      enable = true;
+      enableBashIntegration = true;
+      nix-direnv.enable = true;
     };
 
     git = {
@@ -53,20 +75,6 @@
       };
     };
 
-    gpg.enable = true;
-    zoxide.enable = true;
-    direnv = {
-      enable = true;
-      enableBashIntegration = true;
-      nix-direnv.enable = true;
-    };
-    bash = {
-      enable = true;
-      initExtra = ''
-        export PATH="$PATH:/home/james/.local/share/JetBrains/Toolbox/scripts"
-        source /var/lib/env_vars
-      '';
-    };
     ssh = {
       enable = true;
       enableDefaultConfig = false;
