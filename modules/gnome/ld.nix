@@ -12,6 +12,7 @@
       wayland
       libx11
       libxcursor
+      zlib
     ];
   };
 }
